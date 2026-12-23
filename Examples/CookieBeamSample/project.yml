@@ -1,0 +1,163 @@
+# XcodeGen spec for running the sample on an iOS simulator or device.
+#
+#   brew install xcodegen
+#   cd sdks/ios/Examples/CookieBeamSample && xcodegen && open CookieBeamSample.xcodeproj
+#
+# The generated .xcodeproj is git-ignored. `swift build` in sdks/ios compiles the same
+# sources as a macOS executable (that is what CI checks).
+name: CookieBeamSample
+options:
+  bundleIdPrefix: com.cookiebeam.sample
+  deploymentTarget:
+    iOS: "15.0"
+    tvOS: "15.0"
+packages:
+  CookieBeam:
+    path: ../..
+targets:
+  # The iOS app target must not be called `CookieBeamSample`: the local CookieBeam package also
+  # declares an executable target of that name (Package.swift, the macOS build of these sources).
+  # With the same name, Xcode resolved the UI tests' host to the package executable
+  # (`Debug-iphonesimulator/CookieBeamSample`, no `.app`) and refused to start (run 41703605059).
+  # Product name and bundle ID stay `CookieBeamSample`, so the built app is still CookieBeamSample.app.
+  CookieBeamSampleiOS:
+    type: application
+    platform: iOS
+    sources: &sampleSources
+      - Sources
+      # Optional acquired GVL snapshot (Validation/GATES.md, "Optional bundled snapshot"). It is
+      # never committed (git-ignored). A directory source, not a file source: XcodeGen skips a
+      # missing optional *group* entirely, whereas a missing optional *file* is still referenced
+      # in Copy Bundle Resources and fails the build. Parity mode ignores the snapshot anyway.
+      - path: Resources
+        type: group
+        optional: true
+        includes:
+          - cookiebeam-tcf-snapshot.json
+        buildPhase: resources
+      # Shared conformance fixtures, unchanged, for parity mode (COOKIEBEAM_TCF_FIXTURE=1, DEBUG only).
+      - path: ../../../contract/fixtures/tcf/configs/validation-staging.json
+        buildPhase: resources
+      - path: ../../../contract/fixtures/tcf/gvl/synthetic-v100.json
+        buildPhase: resources
+      # Real IAB GVL v186 for submission evidence (COOKIEBEAM_TCF_SUBMISSION=1, DEBUG only).
+      - path: ../../../contract/fixtures/tcf/gvl/full-snapshot.json
+        buildPhase: resources
+      - path: ../../../contract/fixtures/tcf/gvl/full-snapshot-de.json
+        buildPhase: resources
+    dependencies: &sampleDependencies
+      - package: CookieBeam
+        product: CookieBeam
+      - package: CookieBeam
+        product: CookieBeamUI
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: CookieBeam Sample
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_NAME: CookieBeamSample
+        PRODUCT_BUNDLE_IDENTIFIER: com.cookiebeam.sample.CookieBeamSample
+        # Development team is set by whoever runs the sample (owner checklist: Apple developer account).
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+  # Apple TV build of the same sample (remote/focus navigation; writes the TV GPP key too).
+  CookieBeamSampleTV:
+    type: application
+    platform: tvOS
+    sources: *sampleSources
+    dependencies: *sampleDependencies
+    info:
+      path: Generated/Info-tvOS.plist
+      properties:
+        CFBundleDisplayName: CookieBeam Sample
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cookiebeam.sample.CookieBeamSampleTV
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+  # Instrumented parity: launch, first layer, Accept/Reject, reopen, relaunch; stored keys vs the
+  # shared corpus. Run by scripts/sdk/run-instrumented.sh apple-ios|apple-tvos.
+  CookieBeamParityUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: &paritySources
+      - path: ParityUITests
+      - path: ../../../contract/fixtures/tcf/cases.json
+        buildPhase: resources
+    dependencies:
+      - target: CookieBeamSampleiOS
+    settings:
+      base:
+        # Explicit host app (XcodeGen also derives it from the dependency); must name a target of
+        # this project, never one of the local package.
+        TEST_TARGET_NAME: CookieBeamSampleiOS
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+  CookieBeamParityUITestsTV:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: *paritySources
+    dependencies:
+      - target: CookieBeamSampleTV
+    settings:
+      base:
+        TEST_TARGET_NAME: CookieBeamSampleTV
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+  CookieBeamTcfPolicyTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ../../Tests/CookieBeamUITests/Tcf/Policy
+    dependencies:
+      - target: CookieBeamSampleiOS
+    settings:
+      base:
+        TEST_TARGET_NAME: CookieBeamSampleiOS
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) COOKIEBEAM_TCF_EVIDENCE"
+        SWIFT_VERSION: "5.0"
+schemes:
+  CookieBeamSample:
+    build:
+      targets:
+        CookieBeamSampleiOS: all
+        CookieBeamTcfPolicyTests: [test]
+    test:
+      targets:
+        - name: CookieBeamTcfPolicyTests
+          parallelizable: false
+      gatherCoverageData: false
+    run:
+      environmentVariables: &sampleRunEnvironment
+        # Uncomment to load a real published banner instead of the offline demo config.
+        # COOKIEBEAM_BANNER_ID: PUBLIC_BANNER_ID
+        COOKIEBEAM_ENV: production
+  CookieBeamParity:
+    build:
+      targets:
+        CookieBeamSampleiOS: all
+        CookieBeamParityUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - name: CookieBeamParityUITests
+          parallelizable: false
+      gatherCoverageData: false
+  CookieBeamParityTV:
+    build:
+      targets:
+        CookieBeamSampleTV: all
+        CookieBeamParityUITestsTV: [test]
+    test:
+      config: Debug
+      targets:
+        - name: CookieBeamParityUITestsTV
+          parallelizable: false
+      gatherCoverageData: false
+    run:
+      environmentVariables: *sampleRunEnvironment

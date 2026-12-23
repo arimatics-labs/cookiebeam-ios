@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Privacy manifest of the CookieBeam SDK (draft; see sdks/ios/README.md "Privacy manifest").
+
+  - No tracking: the SDK does not link data across apps or websites, uses no IDFA and
+    contacts no tracking domains.
+  - Collected data: when the app passes an API key, each explicit consent choice is sent
+    to CookieBeam (category choices, language, timestamp, platform, SDK version) and stored
+    as the app's consent record. It is not linked to the user's identity by the SDK; it is
+    used for the app's own consent records (App Functionality). The request IP is used
+    server-side to pick the regional consent rule, as for the website banner.
+  - Required-reason API: UserDefaults (CA92.1) when the app chooses UserDefaultsConsentStorage.
+
+  The app developer remains responsible for the app's own manifest and its App Store
+  privacy answers. Have counsel confirm the collected-data categories before release.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

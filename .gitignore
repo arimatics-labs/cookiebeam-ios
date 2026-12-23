@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+Package.resolved
+DerivedData/
+xcuserdata/
+*.xcodeproj
+*.xcworkspace
+Examples/CookieBeamSample/Generated/
+Examples/CookieBeamSample/Resources/
